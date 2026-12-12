@@ -1,0 +1,31 @@
+# Model DM-VTON. Mặc định bản CPU (chạy mọi máy).
+# Bản GPU NVIDIA: build với TORCH_INDEX=https://download.pytorch.org/whl/cu126 (xem docker-compose.gpu.yml)
+FROM python:3.10-slim
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+ARG DMVTON_COMMIT=5dcd04ee3f5b1fb392df1184c887c1a7e910c72e
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    DM_VTON_ROOT=/opt/DM-VTON U2NET_HOME=/opt/mask-models NUMBA_CACHE_DIR=/tmp/numba
+RUN apt-get update && apt-get install -y --no-install-recommends git libgl1 libglib2.0-0 \
+ && rm -rf /var/lib/apt/lists/*
+RUN pip install torch==2.7.1 torchvision==0.22.1 --index-url ${TORCH_INDEX}
+COPY requirements-model.txt .
+RUN pip install -r requirements-model.txt
+# Mã nguồn DM-VTON (cố định commit đã kiểm chứng)
+RUN git init -q $DM_VTON_ROOT && cd $DM_VTON_ROOT \
+ && git fetch -q --depth 1 https://github.com/KiseKloset/DM-VTON.git $DMVTON_COMMIT \
+ && git checkout -q FETCH_HEAD && rm -rf .git
+# Trọng số: dùng file có sẵn trong thư mục weights/ nếu có, không thì tải từ Google Drive
+COPY weights/ /tmp/weights/
+RUN mkdir -p $DM_VTON_ROOT/checkpoints && cd $DM_VTON_ROOT/checkpoints \
+ && for pair in dmvton_pf_warp.pt:16H16AhGJrqndDrAaHWZvTFzGSsaDecpS dmvton_pf_gen.pt:1i-Ple5L9__LV_Fbx1cZyxiOC-CRFxi0C; do \
+      name=${pair%%:*}; id=${pair##*:}; \
+      if [ -f /tmp/weights/$name ]; then cp /tmp/weights/$name .; else gdown $id -O $name; fi; \
+      python -c "import zipfile,sys; sys.exit(0 if zipfile.is_zipfile('$name') else 'Tai $name loi')"; \
+    done && rm -rf /tmp/weights
+# Model tách nền áo (rembg)
+RUN python -c "from rembg import new_session; new_session('isnet-general-use', providers=['CPUExecutionProvider'])"
+COPY model_api.py $DM_VTON_ROOT/tryon_api.py
+WORKDIR $DM_VTON_ROOT
+EXPOSE 8000
+# DEVICE=auto: có GPU NVIDIA thì dùng, không thì chạy CPU
+CMD ["uvicorn", "tryon_api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

@@ -1,0 +1,119 @@
+# Chạy toàn bộ hệ thống:   cp .env.example .env   (điền giá trị)   rồi   docker compose up -d --build
+# Máy có GPU NVIDIA (tùy chọn): docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# Mọi request đi qua 1 cửa là gateway (nginx):
+#   máy này:   http://localhost:${GATEWAY_PORT}/api/... | /search/... | /tryon/...
+#   internet:  https://<NGROK_DOMAIN>/api/...           (khi bật COMPOSE_PROFILES=ngrok trong .env)
+# Các service phía sau KHÔNG mở cổng ra ngoài, chỉ gateway gọi được.
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mobile_ck
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro   # *.sql ở đây chỉ chạy lần đầu (DB trống)
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"   # chỉ máy này truy cập được (để xem DB); 5433 tránh đụng Postgres có sẵn
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mobile_ck"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/mobile_ck
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+
+  embedding-api:
+    build: ./AI_search_img/embedding-service
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/mobile_ck
+
+  embedding-worker:
+    build: ./AI_search_img/embedding-service
+    restart: unless-stopped
+    command: ["python", "-m", "worker.main"]
+    depends_on:
+      db: { condition: service_healthy }
+      backend: { condition: service_started }   # bảng products do backend (Hibernate) tạo
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/mobile_ck
+
+  tryon-model:
+    build:
+      context: ./AI_create_img
+      dockerfile: Dockerfile.model
+    restart: unless-stopped
+    environment:
+      TRY_ON_API_TOKEN: ${TRYON_MODEL_TOKEN}
+      DEVICE: auto        # auto | cpu | cuda
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    # không mở cổng ra ngoài: chỉ relay gọi vào
+
+  tryon:
+    build: ./AI_create_img
+    restart: unless-stopped
+    depends_on:
+      tryon-model: { condition: service_healthy }
+    environment:
+      MODEL_URL: http://tryon-model:8000/api/try-on
+      MODEL_TOKEN: ${TRYON_MODEL_TOKEN}
+      MODEL_TIMEOUT_SECONDS: 180
+      INTERNAL_SERVICE_TOKEN: ${TRYON_SERVICE_KEY:-}
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - embedding-api
+      - tryon
+    ports:
+      - "${GATEWAY_PORT:-8000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  ngrok:
+    image: ngrok/ngrok:3
+    profiles: ["ngrok"]          # chỉ chạy khi .env có COMPOSE_PROFILES=ngrok
+    restart: unless-stopped
+    command: ["http", "gateway:80", "--url=${NGROK_DOMAIN:-}", "--log=stdout"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    depends_on:
+      gateway: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:4040:4040"    # bảng theo dõi request: http://localhost:4040
+
+volumes:
+  pgdata:

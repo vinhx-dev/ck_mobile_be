@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# ./maven            -> chạy app (spring-boot:run)
+# ./maven <lệnh>     -> chuyển thẳng cho mvnw, vd: ./maven test
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+export JAVA_HOME="${HOME}/.local/share/jdk/jdk-25.0.5+8"
+export PATH="$JAVA_HOME/bin:$PATH"
+if [ $# -eq 0 ]; then set -- spring-boot:run; fi
+exec ./mvnw "$@"

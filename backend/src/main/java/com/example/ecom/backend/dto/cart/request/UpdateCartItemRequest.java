@@ -1,0 +1,16 @@
+package com.example.ecom.backend.dto.cart.request;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+
+/** Gửi trường nào sửa trường đó. */
+public record UpdateCartItemRequest(
+        @Min(value = 1, message = "Số lượng tối thiểu là 1")
+        @Max(value = 1000, message = "Số lượng tối đa là 1000")
+        Integer quantity,
+
+        @Size(max = 50, message = "Size tối đa 50 ký tự")
+        String size
+) {
+}

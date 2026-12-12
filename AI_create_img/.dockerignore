@@ -1,0 +1,8 @@
+.venv
+.venv-unix
+.dmvton
+.dmvton-env
+__pycache__
+*.pyc
+.env
+.git

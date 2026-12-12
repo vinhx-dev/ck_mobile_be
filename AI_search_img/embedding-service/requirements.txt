@@ -1,0 +1,10 @@
+# Cài torch bản CPU trước:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+open_clip_torch
+pillow
+requests
+numpy
+psycopg[binary]
+fastapi
+uvicorn
+python-multipart
