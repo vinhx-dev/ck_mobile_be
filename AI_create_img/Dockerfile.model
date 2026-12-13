@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     DM_VTON_ROOT=/opt/DM-VTON U2NET_HOME=/opt/mask-models NUMBA_CACHE_DIR=/tmp/numba
 RUN apt-get update && apt-get install -y --no-install-recommends git libgl1 libglib2.0-0 \
  && rm -rf /var/lib/apt/lists/*
-RUN pip install torch==2.7.1 torchvision==0.22.1 --index-url ${TORCH_INDEX}
+RUN pip install torch==2.7.1 torchvision==0.22.1 --index-url ${TORCH_INDEX} --extra-index-url https://pypi.org/simple
 COPY requirements-model.txt .
 RUN pip install -r requirements-model.txt
 # Mã nguồn DM-VTON (cố định commit đã kiểm chứng)
