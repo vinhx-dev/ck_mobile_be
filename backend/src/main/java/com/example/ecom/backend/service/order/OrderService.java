@@ -23,6 +23,9 @@ public interface OrderService {
 
     OrderResponse cancel(Long userId, Long orderId);
 
+    /** Người dùng xác nhận đã nhận hàng (SHIPPING -> DELIVERED). */
+    OrderResponse confirmReceived(Long userId, Long orderId);
+
     // Admin
     PageResponse<AdminOrderResponse> getAll(OrderStatus status, Long userId, PageParams pageParams);
 

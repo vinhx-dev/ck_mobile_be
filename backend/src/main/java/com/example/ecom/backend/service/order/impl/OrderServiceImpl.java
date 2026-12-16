@@ -36,10 +36,13 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
-    /** Luồng trạng thái hợp lệ (admin). */
+    /**
+     * Luồng trạng thái hợp lệ (admin): admin chỉ duyệt PENDING -> SHIPPING hoặc hủy khi còn PENDING.
+     * Khi đang giao, chỉ người dùng được xác nhận đã nhận (DELIVERED) hoặc hủy; admin chỉ xem.
+     */
     private static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
             OrderStatus.PENDING, Set.of(OrderStatus.SHIPPING, OrderStatus.CANCELLED),
-            OrderStatus.SHIPPING, Set.of(OrderStatus.DELIVERED, OrderStatus.CANCELLED),
+            OrderStatus.SHIPPING, Set.of(),
             OrderStatus.DELIVERED, Set.of(),
             OrderStatus.CANCELLED, Set.of()
     );
@@ -108,10 +111,21 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderResponse cancel(Long userId, Long orderId) {
         Order order = findMyOrder(userId, orderId);
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ hủy được đơn đang chờ xác nhận");
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.SHIPPING) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ hủy được đơn đang chờ xác nhận hoặc đang giao");
         }
         doCancel(order);
+        return OrderResponse.fromEntity(order);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse confirmReceived(Long userId, Long orderId) {
+        Order order = findMyOrder(userId, orderId);
+        if (order.getStatus() != OrderStatus.SHIPPING) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ xác nhận đã nhận được đơn đang giao");
+        }
+        deliver(order);
         return OrderResponse.fromEntity(order);
     }
 

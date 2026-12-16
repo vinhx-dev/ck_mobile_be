@@ -58,4 +58,11 @@ public class OrderController {
     public ResponseEntity<ApiResponse<OrderResponse>> cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok("Hủy đơn hàng thành công", orderService.cancel(CurrentUser.id(jwt), id)));
     }
+
+    /** Người dùng xác nhận đã nhận hàng khi đơn đang giao. */
+    @PostMapping("/{id:\\d{1,18}}/received")
+    public ResponseEntity<ApiResponse<OrderResponse>> confirmReceived(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok("Xác nhận đã nhận hàng thành công",
+                orderService.confirmReceived(CurrentUser.id(jwt), id)));
+    }
 }

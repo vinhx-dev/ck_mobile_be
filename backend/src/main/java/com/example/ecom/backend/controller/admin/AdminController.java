@@ -75,7 +75,7 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.ok(orderService.getById(id)));
     }
 
-    /** PENDING -> SHIPPING -> DELIVERED; hủy được khi chưa giao. */
+    /** Admin chỉ chuyển PENDING -> SHIPPING hoặc hủy khi PENDING; đã nhận/hủy khi đang giao do người dùng xác nhận. */
     @PostMapping("/orders/{id:\\d{1,18}}/status")
     public ResponseEntity<ApiResponse<AdminOrderResponse>> updateOrderStatus(@PathVariable Long id,
                                                                            @Valid @RequestBody UpdateOrderStatusRequest request) {
