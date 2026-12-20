@@ -1,4 +1,3 @@
-# Relay nhẹ (cổng 8081): kiểm tra ảnh rồi chuyển sang service model
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app

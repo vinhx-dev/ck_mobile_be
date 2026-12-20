@@ -64,4 +64,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("select coalesce(sum(o.totalPrice), 0) from Order o where o.user.id = :userId and o.status = :status")
     BigDecimal sumTotalByUserAndStatus(@Param("userId") Long userId, @Param("status") OrderStatus status);
+
+    /** Các đơn của 1 lần đặt hàng, khóa dòng để cập nhật thanh toán không bị ghi đè lẫn nhau. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    List<Order> findAllByCheckoutCodeOrderByIdAsc(String checkoutCode);
+
+    List<Order> findAllByCheckoutCodeAndUserIdOrderByIdAsc(String checkoutCode, Long userId);
 }

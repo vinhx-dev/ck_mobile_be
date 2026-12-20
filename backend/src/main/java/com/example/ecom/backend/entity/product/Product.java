@@ -64,9 +64,28 @@ public class Product {
     @Column(name = "sold_count", nullable = false)
     private Integer soldCount = 0;
 
-    /** URL ảnh duy nhất của sản phẩm. */
-    @Column(name = "image", columnDefinition = "TEXT")
-    private String image;
+    /** Danh sách URL ảnh sản phẩm, ảnh đầu tiên là ảnh đại diện. Lưu dạng mảng JSON (jsonb). */
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "image", columnDefinition = "jsonb")
+    private List<String> image = new ArrayList<>();
+
+    /** Ảnh đại diện (ảnh đầu tiên), null nếu chưa có ảnh. */
+    public String getMainImage() {
+        return image == null || image.isEmpty() ? null : image.get(0);
+    }
+
+    /**
+     * Ảnh admin gắn cờ "dùng cho AI": embedding-worker phân tích/tìm kiếm bằng ảnh này và app dùng nó để ghép thử đồ.
+     * null = chưa chọn -> dùng ảnh đại diện. Luôn là một link trong {@link #image}.
+     */
+    @Column(name = "ai_image", columnDefinition = "TEXT")
+    private String aiImage;
+
+    /** Ảnh thật sự dùng cho AI: ảnh được gắn cờ nếu còn trong danh sách, không thì ảnh đại diện. */
+    public String getEffectiveAiImage() {
+        return aiImage != null && image != null && image.contains(aiImage) ? aiImage : getMainImage();
+    }
 
     /** Danh sách kích cỡ, không bắt buộc. Lưu dạng mảng JSON (jsonb). */
     @Builder.Default

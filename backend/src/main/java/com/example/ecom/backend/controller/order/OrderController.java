@@ -2,8 +2,6 @@ package com.example.ecom.backend.controller.order;
 
 import com.example.ecom.backend.dto.common.PageParams;
 import com.example.ecom.backend.dto.common.PageResponse;
-import com.example.ecom.backend.dto.order.request.CheckoutCartRequest;
-import com.example.ecom.backend.dto.order.request.CreateOrderRequest;
 import com.example.ecom.backend.dto.order.response.OrderResponse;
 import com.example.ecom.backend.entity.order.OrderStatus;
 import com.example.ecom.backend.service.order.OrderService;
@@ -25,22 +23,6 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
-
-    /** Mua ngay 1 sản phẩm; giá do backend tính. */
-    @PostMapping
-    public ResponseEntity<ApiResponse<OrderResponse>> create(@AuthenticationPrincipal Jwt jwt,
-                                                           @Valid @RequestBody CreateOrderRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Đặt hàng thành công", orderService.create(CurrentUser.id(jwt), request)));
-    }
-
-    /** Đặt hàng từ giỏ (toàn bộ hoặc các dòng được chọn). */
-    @PostMapping("/checkout")
-    public ResponseEntity<ApiResponse<List<OrderResponse>>> checkout(@AuthenticationPrincipal Jwt jwt,
-                                                                   @RequestBody(required = false) CheckoutCartRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Đặt hàng thành công", orderService.checkoutCart(CurrentUser.id(jwt), request)));
-    }
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<OrderResponse>>> myOrders(@AuthenticationPrincipal Jwt jwt,

@@ -33,7 +33,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             from User u
             where (:status is null or u.status = :status)
               and (:keyword = '' or lower(u.email) like concat('%', :keyword, '%')
-                   or lower(u.fullName) like concat('%', :keyword, '%')
+                   or cast(function('unaccent', lower(u.fullName)) as String) like concat('%', cast(function('unaccent', :keyword) as String), '%')
                    or u.phone like concat('%', :keyword, '%'))
             """;
 

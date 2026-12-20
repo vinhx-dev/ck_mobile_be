@@ -68,11 +68,11 @@ public class ProductController {
                 .body(ApiResponse.ok("Thêm sản phẩm thành công", productService.create(request, null)));
     }
 
-    /** multipart/form-data: part "data" (JSON ProductRequest) + part "image" (file, tùy chọn). */
+    /** multipart/form-data: part "data" (JSON ProductRequest) + part "image" (một hoặc nhiều file, tùy chọn; ảnh mới nối sau các link trong data.image; ảnh đầu = ảnh đại diện). */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ProductResponse>> createMultipart(
             @Valid @RequestPart("data") ProductRequest request,
-            @RequestPart(value = "image", required = false) MultipartFile image) {
+            @RequestPart(value = "image", required = false) List<MultipartFile> image) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Thêm sản phẩm thành công", productService.create(request, image)));
     }
@@ -87,7 +87,7 @@ public class ProductController {
     public ResponseEntity<ApiResponse<ProductResponse>> updateMultipart(
             @PathVariable Long id,
             @Valid @RequestPart("data") ProductRequest request,
-            @RequestPart(value = "image", required = false) MultipartFile image) {
+            @RequestPart(value = "image", required = false) List<MultipartFile> image) {
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật sản phẩm thành công", productService.update(id, request, image)));
     }
 

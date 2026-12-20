@@ -15,22 +15,24 @@ import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    /** keyword đã lowercase ('' = bỏ qua); allCategories = true thì bỏ qua categoryIds. */
+    /** keyword đã lowercase ('' = bỏ qua), so khớp không phân biệt dấu; allCategories = true thì bỏ qua categoryIds. */
     String SEARCH_WHERE = """
-            from Product p
-            where (:keyword = '' or lower(p.name) like concat('%', :keyword, '%'))
+            where (:keyword = '' or cast(function('unaccent', lower(p.name)) as String) like concat('%', cast(function('unaccent', :keyword) as String), '%'))
               and (:allCategories = true or p.category.id in :categoryIds)
             """;
 
-    @Query("select p " + SEARCH_WHERE + " and (:cursor is null or p.id < :cursor) order by p.id desc")
+    /** Nạp luôn danh mục (fetch join) để trả categoryName mà không phát sinh 1 query/dòng. */
+    String SEARCH_SELECT = "select p from Product p left join fetch p.category ";
+
+    @Query(SEARCH_SELECT + SEARCH_WHERE + " and (:cursor is null or p.id < :cursor) order by p.id desc")
     List<Product> searchByCursor(@Param("keyword") String keyword,
                                  @Param("allCategories") boolean allCategories,
                                  @Param("categoryIds") List<Long> categoryIds,
                                  @Param("cursor") Long cursor,
                                  Pageable pageable);
 
-    @Query(value = "select p " + SEARCH_WHERE + " order by p.id desc",
-            countQuery = "select count(p) " + SEARCH_WHERE)
+    @Query(value = SEARCH_SELECT + SEARCH_WHERE + " order by p.id desc",
+            countQuery = "select count(p) from Product p " + SEARCH_WHERE)
     Page<Product> searchByOffset(@Param("keyword") String keyword,
                                  @Param("allCategories") boolean allCategories,
                                  @Param("categoryIds") List<Long> categoryIds,

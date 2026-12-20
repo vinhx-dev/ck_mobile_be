@@ -2,33 +2,23 @@ package com.example.ecom.backend.service.order.impl;
 
 import com.example.ecom.backend.dto.common.PageParams;
 import com.example.ecom.backend.dto.common.PageResponse;
-import com.example.ecom.backend.dto.order.request.CheckoutCartRequest;
-import com.example.ecom.backend.dto.order.request.CreateOrderRequest;
 import com.example.ecom.backend.dto.admin.response.AdminOrderResponse;
 import com.example.ecom.backend.dto.order.response.OrderResponse;
-import com.example.ecom.backend.entity.cart.CartItem;
 import com.example.ecom.backend.entity.history.PurchaseHistory;
 import com.example.ecom.backend.entity.order.Order;
 import com.example.ecom.backend.entity.order.OrderStatus;
-import com.example.ecom.backend.entity.product.Product;
+import com.example.ecom.backend.entity.order.PaymentMethod;
+import com.example.ecom.backend.entity.order.PaymentStatus;
 import com.example.ecom.backend.exception.ApiException;
-import com.example.ecom.backend.repository.cart.CartItemRepository;
 import com.example.ecom.backend.repository.history.PurchaseHistoryRepository;
 import com.example.ecom.backend.repository.order.OrderRepository;
 import com.example.ecom.backend.repository.product.ProductRepository;
-import com.example.ecom.backend.repository.user.UserRepository;
 import com.example.ecom.backend.service.order.OrderService;
-import com.example.ecom.backend.service.product.ProductSizes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -49,45 +39,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
-    private final CartItemRepository cartItemRepository;
     private final PurchaseHistoryRepository purchaseHistoryRepository;
-    private final UserRepository userRepository;
-
-    @Override
-    @Transactional
-    public OrderResponse create(Long userId, CreateOrderRequest request) {
-        return OrderResponse.fromEntity(placeOrder(userId, request.productId(), request.quantity(), request.size()));
-    }
-
-    @Override
-    @Transactional
-    public List<OrderResponse> checkoutCart(Long userId, CheckoutCartRequest request) {
-        List<CartItem> cart = cartItemRepository.findAllByUserIdOrderByIdDesc(userId);
-        List<Long> ids = request == null ? null : request.cartItemIds();
-        List<CartItem> selected;
-        if (ids == null || ids.isEmpty()) {
-            selected = cart;
-        } else {
-            Set<Long> wanted = new HashSet<>(ids);
-            selected = cart.stream().filter(c -> wanted.contains(c.getId())).toList();
-            if (selected.size() != wanted.size()) {
-                throw new ApiException(HttpStatus.NOT_FOUND, "Có sản phẩm không nằm trong giỏ hàng của bạn");
-            }
-        }
-        if (selected.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Giỏ hàng trống");
-        }
-        // Khóa theo thứ tự productId tăng dần để tránh deadlock giữa các giao dịch.
-        List<CartItem> sorted = new ArrayList<>(selected);
-        sorted.sort(Comparator.comparing(c -> c.getProduct().getId()));
-        List<OrderResponse> result = new ArrayList<>();
-        for (CartItem item : sorted) {
-            result.add(OrderResponse.fromEntity(
-                    placeOrder(userId, item.getProduct().getId(), item.getQuantity(), item.getSize())));
-        }
-        cartItemRepository.deleteAll(selected);
-        return result;
-    }
 
     @Override
     @Transactional(readOnly = true)
@@ -155,6 +107,10 @@ public class OrderServiceImpl implements OrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Không thể chuyển đơn từ " + order.getStatus() + " sang " + status);
         }
+        if (status == OrderStatus.SHIPPING && order.getPaymentMethod() == PaymentMethod.VNPAY
+                && order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn thanh toán VNPAY chưa được thanh toán, chưa thể giao");
+        }
         switch (status) {
             case CANCELLED -> doCancel(order);
             case DELIVERED -> deliver(order);
@@ -163,36 +119,12 @@ public class OrderServiceImpl implements OrderService {
         return AdminOrderResponse.fromEntity(order);
     }
 
-    private Order placeOrder(Long userId, Long productId, int quantity, String requestedSize) {
-        Product product = productRepository.findByIdForUpdate(productId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm"));
-        String size = ProductSizes.resolve(product, requestedSize);
-        if (product.getQuantity() < quantity) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "Sản phẩm \"" + product.getName() + "\" chỉ còn " + product.getQuantity() + " trong kho");
-        }
-        // Chỉ kiểm tra còn hàng; tồn kho được trừ khi đơn chuyển sang ĐÃ GIAO (xem deliver()).
-
-        Order order = Order.builder()
-                .user(userRepository.getReferenceById(userId))
-                .productId(product.getId())
-                .productName(product.getName())
-                .productImage(product.getImage())
-                .size(size)
-                .unitPrice(product.getPrice())
-                .quantity(quantity)
-                .totalPrice(product.getPrice().multiply(BigDecimal.valueOf(quantity)))
-                .status(OrderStatus.PENDING)
-                .build();
-        return orderRepository.save(order);
-    }
-
     /** Hủy đơn: kho chưa bị trừ (chỉ trừ khi đã giao) nên không cần hoàn lại. */
     private void doCancel(Order order) {
         order.setStatus(OrderStatus.CANCELLED);
     }
 
-    /** Đã giao: trừ tồn kho, tăng lượt mua và ghi lịch sử mua hàng. */
+    /** Đã giao: trừ tồn kho, tăng lượt mua, đánh dấu đã thanh toán và ghi lịch sử mua hàng. */
     private void deliver(Order order) {
         productRepository.findByIdForUpdate(order.getProductId()).ifPresent(p -> {
             if (p.getQuantity() < order.getQuantity()) {
@@ -204,6 +136,11 @@ public class OrderServiceImpl implements OrderService {
         });
         order.setStatus(OrderStatus.DELIVERED);
         order.setDeliveredAt(java.time.LocalDateTime.now());
+        // Đã giao thành công = đã thanh toán (COD thu tiền khi giao)
+        if (order.getPaymentStatus() != PaymentStatus.PAID) {
+            order.setPaymentStatus(PaymentStatus.PAID);
+            if (order.getPaidAt() == null) order.setPaidAt(java.time.LocalDateTime.now());
+        }
         purchaseHistoryRepository.save(PurchaseHistory.builder()
                 .user(order.getUser())
                 .orderId(order.getId())

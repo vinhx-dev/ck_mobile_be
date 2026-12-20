@@ -39,7 +39,10 @@ public class SecurityConfig {
                                 "/auth/resend-otp",
                                 "/auth/login",
                                 "/auth/refresh",
-                                "/auth/logout"
+                                "/auth/logout",
+                                "/payments/vnpay/ipn",
+                                "/payments/vnpay/return",
+                                "/ws/**"
                         ).permitAll()
                         .requestMatchers("/admin/**").hasAuthority(Role.ROLE_ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/products/**", "/categories/**").authenticated()

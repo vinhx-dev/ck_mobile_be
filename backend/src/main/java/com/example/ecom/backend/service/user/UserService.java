@@ -9,6 +9,8 @@ import java.util.List;
 
 public interface UserService {
     UserResponse getProfile(Long userId);
+    UserResponse updateAvatar(Long userId, org.springframework.web.multipart.MultipartFile file);
+
     UserResponse updateProfile(Long userId, UpdateProfileRequest request);
     List<Object> getRoutine(Long userId);
     List<Object> saveRoutine(Long userId, UpdateRoutineRequest request);

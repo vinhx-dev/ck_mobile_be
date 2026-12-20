@@ -2,11 +2,3 @@
 .venv/
 __pycache__/
 .pytest_cache/
-*.png
-*.jpg
-*.jpeg
-.venv-unix/
-.logs/
-.dmvton/
-.dmvton-env/
-weights/*.pt

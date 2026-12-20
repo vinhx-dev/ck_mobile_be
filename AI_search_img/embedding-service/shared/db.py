@@ -22,9 +22,15 @@ def connect():
     return psycopg.connect(DATABASE_URL, autocommit=True)
 
 
+# Ảnh dùng cho AI: ảnh admin gắn cờ (ai_image) nếu còn trong danh sách, không thì ảnh đại diện image[0].
+def ai_image_sql(row: str) -> str:
+    return f"(CASE WHEN {row}.ai_image IS NOT NULL AND {row}.image ? {row}.ai_image THEN {row}.ai_image ELSE {row}.image->>0 END)"
+
+
 def setup_triggers(conn):
-    """Tạo trigger trên bảng products: khi đổi image chỉ reset item.auto (giữ nguyên item.manual) và báo worker."""
+    """Tạo trigger trên bảng products: khi đổi ảnh dùng cho AI chỉ reset item.auto (giữ nguyên item.manual) và báo worker."""
     ensure_new = _ENSURE_ITEM_SQL.format(col="NEW.for_ai")
+    old_ai, new_ai = ai_image_sql("OLD"), ai_image_sql("NEW")
     conn.execute(f"""
         -- Dọn trigger cũ nếu có
         DROP TRIGGER IF EXISTS order_image_changed ON order_images;
@@ -32,7 +38,7 @@ def setup_triggers(conn):
 
         CREATE OR REPLACE FUNCTION product_image_before_update() RETURNS trigger AS $$
         BEGIN
-            IF OLD.image IS DISTINCT FROM NEW.image THEN
+            IF {old_ai} IS DISTINCT FROM {new_ai} THEN
                 NEW.for_ai := jsonb_set(
                     {ensure_new},
                     '{{item,auto}}',
@@ -46,12 +52,12 @@ def setup_triggers(conn):
 
         DROP TRIGGER IF EXISTS product_image_before_update ON products;
         CREATE TRIGGER product_image_before_update
-            BEFORE UPDATE OF image ON products
+            BEFORE UPDATE OF image, ai_image ON products
             FOR EACH ROW EXECUTE FUNCTION product_image_before_update();
 
         CREATE OR REPLACE FUNCTION product_changed_notify() RETURNS trigger AS $$
         BEGIN
-            IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND OLD.image IS DISTINCT FROM NEW.image) THEN
+            IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND {old_ai} IS DISTINCT FROM {new_ai}) THEN
                 PERFORM pg_notify('product_changed', NEW.id::text);
             END IF;
             RETURN NULL;
@@ -60,17 +66,17 @@ def setup_triggers(conn):
 
         DROP TRIGGER IF EXISTS product_changed_notify ON products;
         CREATE TRIGGER product_changed_notify
-            AFTER INSERT OR UPDATE OF image ON products
+            AFTER INSERT OR UPDATE OF image, ai_image ON products
             FOR EACH ROW EXECUTE FUNCTION product_changed_notify();
     """)
 
 
 def get_unprocessed(conn):
-    """Danh sách (product_id, image_url) có for_ai.item.auto rỗng hoặc thiếu thông tin."""
+    """Danh sách (product_id, ảnh dùng cho AI) có for_ai.item.auto rỗng hoặc thiếu thông tin."""
     auto = "p.for_ai->'item'->'auto'"
     return conn.execute(
         f"""
-        SELECT p.id, p.image
+        SELECT p.id, {ai_image_sql('p')}
         FROM products p
         WHERE COALESCE({auto}->>'error', '') = ''
           AND (

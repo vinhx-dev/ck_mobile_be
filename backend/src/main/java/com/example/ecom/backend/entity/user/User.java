@@ -52,6 +52,10 @@ public class User {
     @Column(length = 255)
     private String address;
 
+    /** URL ảnh đại diện (Cloudinary). */
+    @Column(columnDefinition = "TEXT")
+    private String avatar;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

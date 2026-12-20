@@ -57,27 +57,21 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public ProductResponse create(ProductRequest request, MultipartFile image) {
+    public ProductResponse create(ProductRequest request, List<MultipartFile> images) {
         Product product = new Product();
         applyRequest(product, request);
-        // Có file ảnh -> upload Cloudinary, chỉ lưu link (ưu tiên hơn trường image dạng chuỗi).
-        String uploadedUrl = imageStorageService.upload(image, "products");
-        if (uploadedUrl != null) {
-            product.setImage(uploadedUrl);
-        }
+        appendUploads(product, images);
+        applyAiImage(product, request.aiImageIndex());
         return ProductResponse.fromEntity(productRepository.saveAndFlush(product));
     }
 
     @Override
     @Transactional
-    public ProductResponse update(Long id, ProductRequest request, MultipartFile image) {
+    public ProductResponse update(Long id, ProductRequest request, List<MultipartFile> images) {
         Product product = findProduct(id);
         applyRequest(product, request);
-        // Có file ảnh -> upload Cloudinary, chỉ lưu link (ưu tiên hơn trường image dạng chuỗi).
-        String uploadedUrl = imageStorageService.upload(image, "products");
-        if (uploadedUrl != null) {
-            product.setImage(uploadedUrl);
-        }
+        appendUploads(product, images);
+        applyAiImage(product, request.aiImageIndex());
         return ProductResponse.fromEntity(productRepository.saveAndFlush(product));
     }
 
@@ -85,6 +79,34 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public void delete(Long id) {
         productRepository.delete(findProduct(id));
+    }
+
+    /** Upload các file ảnh lên Cloudinary và nối vào SAU các ảnh đang có (ảnh đầu vẫn là ảnh đại diện). */
+    private void appendUploads(Product product, List<MultipartFile> images) {
+        if (images == null || images.isEmpty()) {
+            return;
+        }
+        List<String> urls = new ArrayList<>(product.getImage() == null ? List.of() : product.getImage());
+        for (MultipartFile file : images) {
+            String url = imageStorageService.upload(file, "products");
+            if (url != null && !urls.contains(url)) {
+                urls.add(url);
+            }
+        }
+        product.setImage(urls);
+    }
+
+    /** Gắn cờ ảnh dùng cho AI theo vị trí trong danh sách ảnh cuối cùng; ảnh đã bị xoá thì tự bỏ cờ. */
+    private void applyAiImage(Product product, Integer index) {
+        List<String> urls = product.getImage() == null ? List.of() : product.getImage();
+        if (index != null) {
+            if (index >= urls.size()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Vị trí ảnh AI vượt quá số ảnh của sản phẩm");
+            }
+            product.setAiImage(index < 0 ? null : urls.get(index));
+        } else if (product.getAiImage() != null && !urls.contains(product.getAiImage())) {
+            product.setAiImage(null);
+        }
     }
 
     private Product findProduct(Long id) {
@@ -102,9 +124,11 @@ public class ProductServiceImpl implements ProductService {
         if (request.soldCount() != null) {
             product.setSoldCount(request.soldCount());
         }
-        // Không gửi -> giữ nguyên; gửi chuỗi rỗng -> xóa.
+        // Không gửi -> giữ nguyên; gửi [] -> xóa hết. Trim, bỏ trùng, giữ thứ tự.
         if (request.image() != null) {
-            product.setImage(request.image().isBlank() ? null : request.image().trim());
+            product.setImage(new ArrayList<>(request.image().stream()
+                    .map(String::trim)
+                    .collect(Collectors.toCollection(LinkedHashSet::new))));
         }
         if (request.size() != null) {
             // Trim, bỏ trùng, giữ thứ tự; gửi [] -> xóa hết.

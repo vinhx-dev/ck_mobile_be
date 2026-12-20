@@ -36,6 +36,13 @@ public class UserController {
                 userService.updateProfile(CurrentUser.id(jwt), request)));
     }
 
+    /** Đổi ảnh đại diện: multipart part "avatar". Email không sửa được. */
+    @PostMapping(value = "/avatar", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<UserResponse>> avatar(@AuthenticationPrincipal Jwt jwt,
+                                                          @RequestPart("avatar") org.springframework.web.multipart.MultipartFile avatar) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật ảnh đại diện", userService.updateAvatar(CurrentUser.id(jwt), avatar)));
+    }
+
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<UserStatsResponse>> stats(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(ApiResponse.ok(userService.getStats(CurrentUser.id(jwt))));

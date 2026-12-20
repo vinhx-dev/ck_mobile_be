@@ -16,7 +16,9 @@ public record ProductDetailResponse(
         String description,
         Integer quantity,
         Integer soldCount,
-        String image,
+        List<String> image,
+        /** Ảnh dùng cho AI (thử đồ, tìm kiếm bằng ảnh); null nếu sản phẩm chưa có ảnh. */
+        String aiImage,
         List<String> size,
         Long categoryId,
         String categoryName,
@@ -28,7 +30,7 @@ public record ProductDetailResponse(
         Category c = p.getCategory();
         return new ProductDetailResponse(
                 p.getId(), p.getName(), p.getPrice(), p.getDescription(), p.getQuantity(), p.getSoldCount(),
-                p.getImage(), p.getSize() == null ? List.of() : p.getSize(),
+                p.getImage() == null ? List.of() : p.getImage(), p.getEffectiveAiImage(), p.getSize() == null ? List.of() : p.getSize(),
                 c == null ? null : c.getId(), c == null ? null : c.getName(),
                 p.getForAI(),
                 p.getCreatedAt(), p.getUpdatedAt());

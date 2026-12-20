@@ -19,9 +19,9 @@ public interface ProductService {
     ProductDetailResponse getDetail(Long id);
 
     // Admin
-    ProductResponse create(ProductRequest request, MultipartFile image);
+    ProductResponse create(ProductRequest request, List<MultipartFile> images);
 
-    ProductResponse update(Long id, ProductRequest request, MultipartFile image);
+    ProductResponse update(Long id, ProductRequest request, List<MultipartFile> images);
 
     void delete(Long id);
 }

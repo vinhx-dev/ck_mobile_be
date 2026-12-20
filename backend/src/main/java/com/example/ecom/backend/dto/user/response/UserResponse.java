@@ -16,7 +16,8 @@ public record UserResponse(
         Role role,
         UserStatus status,
         List<Object> routine,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String avatar
 ) {
     public static UserResponse fromEntity(User user) {
         if (user == null) {
@@ -31,7 +32,8 @@ public record UserResponse(
                 user.getRole(),
                 user.getStatus(),
                 user.getRoutine() == null ? List.of() : user.getRoutine(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                user.getAvatar()
         );
     }
 }

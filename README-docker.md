@@ -33,12 +33,8 @@ tryOn.baseUrl=https://DOMAIN/tryon/api/
 # Hoặc emulator trên cùng máy: thay https://DOMAIN bằng http://10.0.2.2:8000
 ```
 
-## GPU NVIDIA (tùy chọn, nhanh hơn ~4 lần)
-Cài NVIDIA Container Toolkit, rồi:
-```bash
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
-```
-Không có GPU thì model thử đồ tự chạy bằng CPU (~1 giây/ảnh).
+## Thử đồ
+Dịch vụ thử đồ dùng IDM-VTON (Hugging Face Space). Tùy chọn điền `HF_TOKEN` trong `.env` để tăng hạn mức GPU.
 
 ## Lệnh hay dùng
 ```bash

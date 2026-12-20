@@ -26,11 +26,21 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
     private final CartItemRepository cartItemRepository;
+    private final com.example.ecom.backend.service.storage.ImageStorageService imageStorageService;
 
     @Override
     @Transactional(readOnly = true)
     public UserResponse getProfile(Long userId) {
         return UserResponse.fromEntity(find(userId));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateAvatar(Long userId, org.springframework.web.multipart.MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "Chưa chọn ảnh");
+        User user = find(userId);
+        user.setAvatar(imageStorageService.upload(file, "avatars"));
+        return UserResponse.fromEntity(userRepository.saveAndFlush(user));
     }
 
     @Override

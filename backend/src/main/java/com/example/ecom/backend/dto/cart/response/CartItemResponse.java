@@ -19,7 +19,7 @@ public record CartItemResponse(
 ) {
     public static CartItemResponse fromEntity(CartItem item) {
         Product p = item.getProduct();
-        return new CartItemResponse(item.getId(), p.getId(), p.getName(), p.getImage(), item.getSize(),
+        return new CartItemResponse(item.getId(), p.getId(), p.getName(), p.getMainImage(), item.getSize(),
                 p.getPrice(), item.getQuantity(), p.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())), p.getQuantity());
     }
 }

@@ -3,7 +3,7 @@ import base64
 
 from shared import db, embedding
 
-SIMILARITY_THRESHOLD = 0.90
+SIMILARITY_THRESHOLD = 0.60
 
 
 def decode_base64_image(img_b64: str) -> bytes:

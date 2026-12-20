@@ -36,7 +36,8 @@ public record ProductRequest(
         @Min(value = 0, message = "Số lượt mua không được âm")
         Integer soldCount,
 
-        String image,
+        /** Danh sách URL ảnh. Không gửi -> giữ nguyên; gửi [] -> xóa hết. */
+        List<@NotBlank(message = "URL ảnh không được để trống") String> image,
 
         List<@NotBlank(message = "Size không được để trống") @Size(max = 50, message = "Size tối đa 50 ký tự") String> size,
 
@@ -44,6 +45,13 @@ public record ProductRequest(
         @Min(value = 0, message = "Id danh mục không hợp lệ")
         Long categoryId,
 
-        JsonNode forAI
+        JsonNode forAI,
+
+        /**
+         * Vị trí (từ 0) của ảnh dùng cho AI (tìm kiếm bằng ảnh + thử đồ) trong danh sách ảnh SAU khi lưu
+         * (các link trong image, rồi tới file mới upload). Không gửi -> giữ nguyên; gửi -1 -> bỏ chọn (dùng ảnh đại diện).
+         */
+        @Min(value = -1, message = "Vị trí ảnh AI không hợp lệ")
+        Integer aiImageIndex
 ) {
 }
